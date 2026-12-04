@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=https://download.pactflow.io/drift/schemas/drift.testcases.v1.schema.json
+drift-testcase-file: v1
+title: "Products Provider API Tests"
+
+sources:
+  - name: source-oas
+    path: ../swagger.json
+
+plugins:
+  - name: oas
+  - name: json
+
+operations:
+  getProducts_Success:
+    target: source-oas:get:/Products
+    tags: [smoke, read-only, products]
+    expected:
+      response:
+        statusCode: 200
+
+  getProductById_Success:
+    target: source-oas:get:/Products/{id}
+    tags: [smoke, read-only, products]
+    parameters:
+      path:
+        id: 10
+    expected:
+      response:
+        statusCode: 200
+
+  getProductById_NotFound:
+    target: source-oas:get:/Products/{id}
+    tags: [read-only, products]
+    parameters:
+      path:
+        id: 99999
+    expected:
+      response:
+        statusCode: 404
