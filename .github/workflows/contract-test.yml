@@ -46,7 +46,7 @@ jobs:
           docker run --rm -v "$PWD:/w" -w /w -e PACT_BROKER_BASE_URL -e PACT_BROKER_TOKEN \
             pactfoundation/pact-cli:latest pactflow publish-provider-contract "$PROJ/swagger.json" \
             --provider "$PROVIDER" --provider-app-version "$APP_VERSION" --branch "$BRANCH" \
-            --content-type application/json --specification openapi \
+            --content-type application/json --specification oas \
             --verification-exit-code $CODE --verification-results "$RESULT" \
             --verification-results-content-type application/vnd.smartbear.drift.result --verifier drift
       - name: Can I deploy?
