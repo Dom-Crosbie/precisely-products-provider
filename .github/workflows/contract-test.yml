@@ -1,0 +1,66 @@
+name: Provider contract test (Drift + BDCT)
+
+on:
+  push:
+  workflow_dispatch:
+
+env:
+  PACT_BROKER_BASE_URL: https://dom-crosbie.pactflow.io
+  PACT_BROKER_TOKEN: ${{ secrets.PACT_BROKER_TOKEN }}
+  PROVIDER: ProductApi
+  VERSION: ${{ github.sha }}
+  BRANCH: ${{ github.head_ref || github.ref_name }}
+  PROJ: example-bi-directional-provider-dotnet
+
+jobs:
+  drift-and-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install Drift
+        run: npm install -g @pactflow/drift
+      - name: Start the API
+        run: |
+          cd $PROJ
+          nohup dotnet run --urls http://localhost:9000 > ../api.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:9000/swagger/v1/swagger.json && break || sleep 2; done
+      - name: Drift verify (running API vs committed OAS)
+        id: drift
+        continue-on-error: true
+        run: |
+          cd $PROJ
+          drift verify -f drift/drift.yaml --server-url http://localhost:9000 \
+            --output-dir ./output --generate-result
+      - name: Publish provider contract and Drift results
+        run: |
+          RESULT=$(ls $PROJ/output/results/*.result | head -1)
+          CODE=0; [ "${{ steps.drift.outcome }}" = "success" ] || CODE=1
+          docker run --rm -v "$PWD:/w" -w /w -e PACT_BROKER_BASE_URL -e PACT_BROKER_TOKEN \
+            pactfoundation/pact-cli:latest pactflow publish-provider-contract "$PROJ/swagger.json" \
+            --provider "$PROVIDER" --provider-app-version "$VERSION" --branch "$BRANCH" \
+            --content-type application/json --specification openapi \
+            --verification-exit-code $CODE --verification-results "$RESULT" \
+            --verification-results-content-type application/vnd.smartbear.drift.result --verifier drift
+      - name: Can I deploy?
+        run: |
+          docker run --rm -e PACT_BROKER_BASE_URL -e PACT_BROKER_TOKEN \
+            pactfoundation/pact-cli:latest pact-broker can-i-deploy \
+            --pacticipant "$PROVIDER" --version "$VERSION" --to-environment production \
+            --retry-while-unknown 6 --retry-interval 10
+      - name: Fail job if Drift failed
+        if: steps.drift.outcome == 'failure'
+        run: exit 1
+      - name: Record deployment
+        if: github.ref == 'refs/heads/main'
+        run: |
+          docker run --rm -e PACT_BROKER_BASE_URL -e PACT_BROKER_TOKEN \
+            pactfoundation/pact-cli:latest pact-broker record-deployment \
+            --pacticipant "$PROVIDER" --version "$VERSION" --environment production

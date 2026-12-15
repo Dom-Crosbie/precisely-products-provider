@@ -352,3 +352,6 @@ MigrationBackup/
 
 # Ionide (cross platform F# VS Code tools) working folder
 .ionide/
+
+example-bi-directional-provider-dotnet/output/
+example-bi-directional-provider-dotnet/drift-results/
