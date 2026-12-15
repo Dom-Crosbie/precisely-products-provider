@@ -8,7 +8,7 @@ env:
   PACT_BROKER_BASE_URL: https://dom-crosbie.pactflow.io
   PACT_BROKER_TOKEN: ${{ secrets.PACT_BROKER_TOKEN }}
   PROVIDER: ProductApi
-  VERSION: ${{ github.sha }}
+  APP_VERSION: ${{ github.sha }}
   BRANCH: ${{ github.head_ref || github.ref_name }}
   PROJ: example-bi-directional-provider-dotnet
 
@@ -45,7 +45,7 @@ jobs:
           CODE=0; [ "${{ steps.drift.outcome }}" = "success" ] || CODE=1
           docker run --rm -v "$PWD:/w" -w /w -e PACT_BROKER_BASE_URL -e PACT_BROKER_TOKEN \
             pactfoundation/pact-cli:latest pactflow publish-provider-contract "$PROJ/swagger.json" \
-            --provider "$PROVIDER" --provider-app-version "$VERSION" --branch "$BRANCH" \
+            --provider "$PROVIDER" --provider-app-version "$APP_VERSION" --branch "$BRANCH" \
             --content-type application/json --specification openapi \
             --verification-exit-code $CODE --verification-results "$RESULT" \
             --verification-results-content-type application/vnd.smartbear.drift.result --verifier drift
@@ -53,7 +53,7 @@ jobs:
         run: |
           docker run --rm -e PACT_BROKER_BASE_URL -e PACT_BROKER_TOKEN \
             pactfoundation/pact-cli:latest pact-broker can-i-deploy \
-            --pacticipant "$PROVIDER" --version "$VERSION" --to-environment production \
+            --pacticipant "$PROVIDER" --version "$APP_VERSION" --to-environment production \
             --retry-while-unknown 6 --retry-interval 10
       - name: Fail job if Drift failed
         if: steps.drift.outcome == 'failure'
@@ -63,4 +63,4 @@ jobs:
         run: |
           docker run --rm -e PACT_BROKER_BASE_URL -e PACT_BROKER_TOKEN \
             pactfoundation/pact-cli:latest pact-broker record-deployment \
-            --pacticipant "$PROVIDER" --version "$VERSION" --environment production
+            --pacticipant "$PROVIDER" --version "$APP_VERSION" --environment production
